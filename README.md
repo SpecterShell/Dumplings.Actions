@@ -11,8 +11,8 @@ steps:
   - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
     with:
       submodules: recursive
-  - uses: OWNER/Dumplings.Actions/setup@COMMIT
-  - uses: OWNER/Dumplings.Actions@COMMIT
+  - uses: OWNER/Dumplings.Actions/setup@cc56e081b77814bca5d6057bfbdf4f22ecd3c0c5
+  - uses: OWNER/Dumplings.Actions@cc56e081b77814bca5d6057bfbdf4f22ecd3c0c5
     with:
       tasks: |
         Example.First
@@ -20,8 +20,10 @@ steps:
       throttle-limit: "2"
 ```
 
-Replace the placeholders with the repository owner and the same reviewed commit SHA in both steps. When the checkout has a custom location, set `working-directory` on both actions.
+Pin both actions to the same reviewed commit SHA. When the checkout has a custom location, set `working-directory` on both actions. The repository is public; the caller's Actions policy must allow this action.
 
-GitHub permits direct use of personal private actions only from eligible private repositories with access enabled. A public template must also work without this action. See [GitHub's access rules](https://docs.github.com/en/actions/how-tos/reuse-automations/share-across-private-repositories).
+The run action takes typed inputs, not a free-form PowerShell argument string. Use it for calls that fit those inputs, such as a scheduled update with `mode: update` and `throttle-limit: "2"`. If a manual workflow accepts arbitrary Core arguments, keep that invocation in the caller.
+
+The setup action uses the cache action's post-job save. Keep separate restore and save steps if the caller needs to persist its cache before running Core, even when a later step fails.
 
 Run `./tests/Test-Action.ps1` with PowerShell 7.4 or later for an offline smoke test.
