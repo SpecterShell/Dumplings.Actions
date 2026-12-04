@@ -1,0 +1,49 @@
+name: Set up Dumplings dependencies
+description: Cache pinned PowerShell modules and optionally the Windows browser runtime.
+inputs:
+  working-directory:
+    description: Directory containing PowerShellModules.psd1 and the composition's setup helpers.
+    default: "."
+  browser:
+    description: Also initialize the pinned Playwright runtime.
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - id: pins
+      shell: pwsh
+      env:
+        COMPOSITION: ${{ inputs.working-directory }}
+        BROWSER: ${{ inputs.browser }}
+      run: |
+        Set-Location -LiteralPath $env:COMPOSITION
+        "modules=$((Get-FileHash -LiteralPath 'PowerShellModules.psd1').Hash)" >> $env:GITHUB_OUTPUT
+        if ([bool]::Parse($env:BROWSER)) {
+          "browser=$((Get-FileHash -LiteralPath 'Modules/PackageModule/Plugins/Browser.Playwright/Assets/PlaywrightRuntime.psd1').Hash)" >> $env:GITHUB_OUTPUT
+        }
+    - id: modules
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      with:
+        path: ${{ runner.temp }}/DumplingsPowerShellModules
+        key: dumplings-pwsh-modules-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.pins.outputs.modules }}
+    - if: steps.pins.outputs.browser != ''
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      with:
+        path: ${{ runner.temp }}/DumplingsPlaywrightRuntime
+        key: dumplings-playwright-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.pins.outputs.browser }}
+    - shell: pwsh
+      env:
+        COMPOSITION: ${{ inputs.working-directory }}
+        MODULE_HIT: ${{ steps.modules.outputs.cache-hit }}
+        BROWSER: ${{ inputs.browser }}
+      run: |
+        $ErrorActionPreference = 'Stop'
+        Set-Location -LiteralPath $env:COMPOSITION
+        Import-Module ./Utilities/GitHubActions/PowerShellModuleCache.psm1
+        Initialize-DumplingsPowerShellModuleCache -LockPath PowerShellModules.psd1 -CachePath (Join-Path $env:RUNNER_TEMP DumplingsPowerShellModules) -CacheHit ($env:MODULE_HIT -eq 'true') -GitHubEnvironmentPath $env:GITHUB_ENV
+        if ([bool]::Parse($env:BROWSER)) {
+          $plugin = 'Modules/PackageModule/Plugins/Browser.Playwright'
+          Import-Module (Join-Path (Get-Item -LiteralPath $plugin).FullName 'Utilities/PlaywrightRuntime.psm1')
+          $runtime = Initialize-DumplingsPlaywrightRuntime -LockPath (Join-Path $plugin 'Assets/PlaywrightRuntime.psd1') -CachePath (Join-Path $env:RUNNER_TEMP DumplingsPlaywrightRuntime)
+          "DUMPLINGS_PLAYWRIGHT_RUNTIME_PATH=$runtime" >> $env:GITHUB_ENV
+        }

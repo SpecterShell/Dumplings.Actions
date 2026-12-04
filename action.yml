@@ -1,0 +1,30 @@
+name: Run Dumplings
+description: Run the caller's checked-out Dumplings composition with PowerShell.
+inputs:
+  working-directory:
+    description: Composition directory relative to the workflow workspace.
+    default: "."
+  tasks:
+    description: Task names, one per line. Leave empty for normal discovery.
+    default: ""
+  mode:
+    description: preview generates dry manifests; update enables writing, messaging and submission.
+    default: preview
+  force:
+    description: Force an update check even when the stored version matches.
+    default: "false"
+  throttle-limit:
+    description: Maximum number of concurrent task workers.
+    default: "2"
+runs:
+  using: composite
+  steps:
+    - shell: pwsh
+      env:
+        COMPOSITION: ${{ inputs.working-directory }}
+        TASKS: ${{ inputs.tasks }}
+        MODE: ${{ inputs.mode }}
+        FORCE_CHECK: ${{ inputs.force }}
+        THROTTLE: ${{ inputs.throttle-limit }}
+      run: |
+        & (Join-Path $env:GITHUB_ACTION_PATH 'Run.ps1') -Directory $env:COMPOSITION -Tasks $env:TASKS -Mode $env:MODE -ForceCheck ([bool]::Parse($env:FORCE_CHECK)) -Throttle $env:THROTTLE

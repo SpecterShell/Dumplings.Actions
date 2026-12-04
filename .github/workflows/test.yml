@@ -1,0 +1,17 @@
+name: Test actions
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - shell: pwsh
+        run: ./tests/Test-Action.ps1
+      - uses: ./
+        with:
+          working-directory: tests/composition
+          tasks: Example.Task
